@@ -1,0 +1,55 @@
+# Rust
+/target/
+server/target/
+**/*.rs.bk
+Cargo.lock
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.pytest_cache/
+.ruff_cache/
+
+# Node/Svelte
+node_modules/
+.svelte-kit/
+build/
+.env
+.env.*
+!.env.example
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Local data
+*.db
+*.sqlite
+data/
+models/
+*.gguf
+
+# Logs
+logs/
+*.log
+
+# OS
+Thumbs.db
+nul
