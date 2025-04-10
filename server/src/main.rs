@@ -6,6 +6,7 @@ use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
+mod auth;
 mod config;
 mod db;
 mod error;
@@ -46,7 +47,6 @@ async fn main() -> anyhow::Result<()> {
 
     let cfg = config::Config::from_env().unwrap_or_default();
 
-    // Connect to the database if a URL is provided.
     let database = match &cfg.database_url {
         Some(url) => match db::Database::connect(url).await {
             Ok(d) => {

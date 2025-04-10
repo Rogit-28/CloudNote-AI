@@ -2,6 +2,7 @@
 //!
 //! Core server functionality for the CloudNote AI collaborative knowledge base.
 
+pub mod auth;
 pub mod config;
 pub mod db;
 pub mod error;

@@ -2,6 +2,7 @@
 
 use axum::{routing::get, Json, Router};
 use serde::Serialize;
+use std::sync::Arc;
 
 pub mod documents;
 pub mod workspaces;
@@ -21,10 +22,12 @@ async fn api_info() -> Json<ApiInfo> {
     })
 }
 
-/// Build the API router with all nested routes
-pub fn api_routes() -> Router {
+/// Build the API router with all nested routes.
+pub fn api_routes() -> Router<Arc<crate::AppState>> {
     Router::new()
         .route("/", get(api_info))
+        .route("/auth/oauth/{provider}", get(crate::auth::oauth::oauth_redirect))
+        .route("/auth/callback/{provider}", get(crate::auth::oauth::oauth_callback))
         .nest("/workspaces", workspaces::routes())
         .nest("/documents", documents::routes())
 }
