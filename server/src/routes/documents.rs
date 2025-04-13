@@ -1,16 +1,16 @@
-//! Document routes
-//!
-//! Documents are the core content units - pages with blocks, rich text, and embeddings.
+//! Document routes — lightweight wrapper kept for backward-compatible listing.
 
 use axum::{
-    extract::Path,
+    extract::{Path, State},
     routing::{get, post},
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::error::{AppError, Result};
+use crate::AppState;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Document {
@@ -38,23 +38,21 @@ pub struct CreateDocumentRequest {
     pub content_type: Option<DocumentType>,
 }
 
-/// List documents (optionally filtered by workspace)
-async fn list_documents() -> Json<Vec<Document>> {
-    // TODO: Implement with database
+async fn list_documents(State(_state): State<Arc<AppState>>) -> Json<Vec<Document>> {
     Json(vec![])
 }
 
-/// Get a document by ID
-async fn get_document(Path(id): Path<Uuid>) -> Result<Json<Document>> {
-    // TODO: Implement with database
+async fn get_document(
+    State(_state): State<Arc<AppState>>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Document>> {
     Err(AppError::NotFound(format!("Document {} not found", id)))
 }
 
-/// Create a new document
 async fn create_document(
+    State(_state): State<Arc<AppState>>,
     Json(req): Json<CreateDocumentRequest>,
 ) -> Result<Json<Document>> {
-    // TODO: Implement with database
     let now = chrono::Utc::now();
     let document = Document {
         id: Uuid::new_v4(),
@@ -67,7 +65,7 @@ async fn create_document(
     Ok(Json(document))
 }
 
-pub fn routes() -> Router {
+pub fn routes() -> Router<Arc<AppState>> {
     Router::new()
         .route("/", get(list_documents).post(create_document))
         .route("/{id}", get(get_document))
