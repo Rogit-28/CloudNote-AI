@@ -5,6 +5,7 @@ use serde::Serialize;
 use std::sync::Arc;
 
 pub mod documents;
+pub mod pages;
 pub mod workspaces;
 
 #[derive(Serialize)]
@@ -29,5 +30,6 @@ pub fn api_routes() -> Router<Arc<crate::AppState>> {
         .route("/auth/oauth/{provider}", get(crate::auth::oauth::oauth_redirect))
         .route("/auth/callback/{provider}", get(crate::auth::oauth::oauth_callback))
         .nest("/workspaces", workspaces::routes())
+        .nest("/workspaces/{workspace_id}/pages", pages::routes())
         .nest("/documents", documents::routes())
 }
