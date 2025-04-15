@@ -11,6 +11,7 @@ mod config;
 mod db;
 mod error;
 mod routes;
+mod yjs;
 
 /// Shared application state available to all route handlers.
 pub struct AppState {
