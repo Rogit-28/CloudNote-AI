@@ -1,4 +1,7 @@
-use axum::{routing::get, Json, Router};
+use axum::{
+    routing::get,
+    Json, Router,
+};
 use serde::Serialize;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -6,18 +9,13 @@ use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
-mod auth;
 mod config;
-mod db;
 mod error;
 mod routes;
-mod yjs;
+mod ws;
 
-/// Shared application state available to all route handlers.
-pub struct AppState {
-    pub db: Option<db::Database>,
-    pub config: config::Config,
-}
+use ws::handler::{ws_handler, WsState};
+use ws::RoomManager;
 
 #[derive(Serialize)]
 struct HealthResponse {
@@ -46,44 +44,34 @@ async fn main() -> anyhow::Result<()> {
 
     dotenvy::dotenv().ok();
 
-    let cfg = config::Config::from_env().unwrap_or_default();
-
-    let database = match &cfg.database_url {
-        Some(url) => match db::Database::connect(url).await {
-            Ok(d) => {
-                tracing::info!("Database connected");
-                Some(d)
-            }
-            Err(e) => {
-                tracing::warn!("Database connection failed (running without DB): {e}");
-                None
-            }
-        },
-        None => {
-            tracing::warn!("DATABASE_URL not set — running without persistence");
-            None
-        }
-    };
-
-    let state = Arc::new(AppState {
-        db: database,
-        config: cfg.clone(),
-    });
-
     let cors = CorsLayer::new()
         .allow_origin(Any)
         .allow_methods(Any)
         .allow_headers(Any);
 
+    let room_manager = Arc::new(RoomManager::new());
+    let ws_state = Arc::new(WsState {
+        room_manager: Arc::clone(&room_manager),
+    });
+
     let app = Router::new()
         .route("/health", get(health_check))
         .route("/api/v1/health", get(health_check))
         .nest("/api/v1", routes::api_routes())
+        .route(
+            "/ws/sync/{doc_id}",
+            get({
+                let ws_state = Arc::clone(&ws_state);
+                move |ws, path| {
+                    let state = axum::extract::State(Arc::clone(&ws_state));
+                    ws_handler(ws, path, state)
+                }
+            }),
+        )
         .layer(cors)
-        .layer(TraceLayer::new_for_http())
-        .with_state(state);
+        .layer(TraceLayer::new_for_http());
 
-    let addr = SocketAddr::from(([0, 0, 0, 0], cfg.port));
+    let addr = SocketAddr::from(([0, 0, 0, 0], 3001));
     tracing::info!("CloudNote server listening on {}", addr);
 
     let listener = tokio::net::TcpListener::bind(addr).await?;
