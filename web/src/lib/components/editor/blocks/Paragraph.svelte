@@ -1,72 +1,78 @@
 <script lang="ts">
-  let {
-    content = '',
-    focused = false,
-    onupdate,
-    onkeydown,
-    onfocus,
-    onchangetype,
-  }: {
-    content?: string;
-    focused?: boolean;
-    onupdate: (content: string) => void;
-    onkeydown: (e: KeyboardEvent) => void;
-    onfocus: () => void;
-    onchangetype?: (type: string, meta?: Record<string, unknown>) => void;
-  } = $props();
+  import type * as Y from 'yjs';
+  import { applyMarkdownShortcut } from '../shortcuts';
 
-  let el: HTMLDivElement | undefined = $state();
+  interface Props {
+    block: Y.Map<unknown>;
+    index: number;
+    focused: boolean;
+    onFocus: (index: number) => void;
+    onChange: (index: number, content: string) => void;
+    onKeyDown?: (e: KeyboardEvent, index: number) => void;
+    onLinkTrigger?: (query: string, index: number, offset: number) => void;
+  }
 
-  $effect(() => {
-    if (focused && el) {
-      el.focus();
+  let { block, index, focused, onFocus, onChange, onKeyDown, onLinkTrigger }: Props = $props();
+
+  let contentEl: HTMLElement | null = $state(null);
+  let content = $state((block.get('content') as string) ?? '');
+
+  function handleInput(e: Event) {
+    const el = e.target as HTMLElement;
+    const text = el.textContent ?? '';
+    // Check for markdown shortcuts.
+    const converted = applyMarkdownShortcut(text, block);
+    if (!converted) {
+      content = text;
+      onChange(index, text);
+      block.set('content', text);
     }
-  });
-
-  function handleInput() {
-    if (el) {
-      onupdate(el.textContent ?? '');
+    // Check for [[ link trigger.
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      const offset = range.startOffset;
+      const beforeCursor = text.slice(0, offset);
+      const match = beforeCursor.match(/\[\[([^\]]*)$/);
+      if (match) {
+        onLinkTrigger?.(match[1], index, offset);
+      }
     }
   }
 
-  function handleKeydown(e: KeyboardEvent) {
-    // Markdown shortcuts: detect on space after prefix
-    if (e.key === ' ' && el && onchangetype) {
-      const text = el.textContent ?? '';
-      if (text === '#') { onchangetype('heading', { level: 1 }); e.preventDefault(); return; }
-      if (text === '##') { onchangetype('heading', { level: 2 }); e.preventDefault(); return; }
-      if (text === '###') { onchangetype('heading', { level: 3 }); e.preventDefault(); return; }
-      if (text === '-' || text === '*') { onchangetype('list', { listType: 'bullet' }); e.preventDefault(); return; }
-      if (text === '1.') { onchangetype('list', { listType: 'numbered' }); e.preventDefault(); return; }
-      if (text === '[]') { onchangetype('list', { listType: 'todo' }); e.preventDefault(); return; }
-    }
-    onkeydown(e);
+  function handleKeyDown(e: KeyboardEvent) {
+    onKeyDown?.(e, index);
   }
 </script>
 
 <div
-  bind:this={el}
+  bind:this={contentEl}
   class="paragraph"
+  class:focused
   contenteditable="true"
+  suppressContentEditableWarning
   role="textbox"
+  aria-multiline="true"
+  data-placeholder="Type '/' for commands…"
+  onfocus={() => onFocus(index)}
   oninput={handleInput}
-  onkeydown={handleKeydown}
-  onfocus={onfocus}
-  data-placeholder="Type '/' for commands..."
+  onkeydown={handleKeyDown}
 >{content}</div>
 
 <style>
   .paragraph {
-    padding: 4px 8px;
-    min-height: 1.6em;
+    min-height: 1.5rem;
+    padding: 0.125rem 0;
+    font-size: 1rem;
+    line-height: 1.7;
+    color: #111827;
     outline: none;
-    line-height: 1.6;
-    word-break: break-word;
+    caret-color: #6366f1;
   }
 
   .paragraph:empty::before {
     content: attr(data-placeholder);
-    color: var(--color-text-secondary, #999);
+    color: #9ca3af;
     pointer-events: none;
   }
 </style>

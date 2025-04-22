@@ -1,123 +1,122 @@
 <script lang="ts">
-  let {
-    content = '',
-    listType = 'bullet',
-    checked = false,
-    focused = false,
-    onupdate,
-    onkeydown,
-    onfocus,
-  }: {
-    content?: string;
-    listType?: string;
-    checked?: boolean;
-    focused?: boolean;
-    onupdate: (content: string) => void;
-    onkeydown: (e: KeyboardEvent) => void;
-    onfocus: () => void;
-  } = $props();
+  import type * as Y from 'yjs';
 
-  let el: HTMLDivElement | undefined = $state();
-  let isChecked = $state(checked);
+  interface Props {
+    block: Y.Map<unknown>;
+    index: number;
+    focused: boolean;
+    onFocus: (index: number) => void;
+    onChange: (index: number, content: string) => void;
+    onKeyDown?: (e: KeyboardEvent, index: number) => void;
+  }
 
-  $effect(() => {
-    if (focused && el) {
-      el.focus();
-    }
-  });
+  let { block, index, focused, onFocus, onChange, onKeyDown }: Props = $props();
 
-  function handleInput() {
-    if (el) onupdate(el.textContent ?? '');
+  let type = $derived((block.get('type') as string) ?? 'bullet');
+  let content = $state((block.get('content') as string) ?? '');
+  let checked = $state((block.get('checked') as boolean) ?? false);
+  let listNumber = $derived((block.get('number') as number) ?? 1);
+
+  function handleInput(e: Event) {
+    const text = (e.target as HTMLElement).textContent ?? '';
+    content = text;
+    onChange(index, text);
+    block.set('content', text);
+  }
+
+  function handleKeyDown(e: KeyboardEvent) {
+    onKeyDown?.(e, index);
   }
 
   function toggleCheck() {
-    isChecked = !isChecked;
+    checked = !checked;
+    block.set('checked', checked);
   }
-
-  const marker = $derived(
-    listType === 'bullet' ? '•' :
-    listType === 'numbered' ? '1.' : ''
-  );
 </script>
 
-<div class="list-block" class:todo={listType === 'todo'}>
-  {#if listType === 'todo'}
-    <button class="checkbox" onclick={toggleCheck} aria-label="Toggle task">
-      {#if isChecked}
-        <span class="check">✓</span>
-      {:else}
-        <span class="unchecked" />
-      {/if}
+<div class="list-item" class:focused class:todo={type === 'todo'}>
+  {#if type === 'bullet'}
+    <span class="list-marker bullet">•</span>
+  {:else if type === 'numbered'}
+    <span class="list-marker numbered">{listNumber}.</span>
+  {:else if type === 'todo'}
+    <button
+      class="todo-checkbox"
+      class:checked
+      onclick={toggleCheck}
+      aria-label={checked ? 'Mark incomplete' : 'Mark complete'}
+    >
+      {#if checked}✓{/if}
     </button>
-  {:else}
-    <span class="marker">{marker}</span>
   {/if}
   <div
-    bind:this={el}
     class="list-content"
-    class:checked={isChecked && listType === 'todo'}
+    class:todo-checked={type === 'todo' && checked}
     contenteditable="true"
+    suppressContentEditableWarning
     role="textbox"
+    aria-multiline="true"
+    onfocus={() => onFocus(index)}
     oninput={handleInput}
-    onkeydown={onkeydown}
-    onfocus={onfocus}
-    data-placeholder="List item"
+    onkeydown={handleKeyDown}
   >{content}</div>
 </div>
 
 <style>
-  .list-block {
+  .list-item {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
-    padding: 2px 8px;
+    gap: 0.5rem;
+    padding: 0.125rem 0;
   }
 
-  .marker {
-    min-width: 1.2em;
-    text-align: center;
-    color: var(--color-text-secondary, #999);
-    line-height: 1.6;
+  .list-marker {
+    flex-shrink: 0;
+    font-size: 1rem;
+    line-height: 1.7;
+    color: #6b7280;
     user-select: none;
   }
 
-  .checkbox {
-    width: 18px;
-    height: 18px;
-    margin-top: 3px;
-    border: 2px solid var(--color-border, #ccc);
-    border-radius: 3px;
-    background: transparent;
+  .numbered {
+    min-width: 1.5rem;
+    text-align: right;
+  }
+
+  .todo-checkbox {
+    flex-shrink: 0;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin-top: 0.3rem;
+    border: 2px solid #d1d5db;
+    border-radius: 0.25rem;
+    background: white;
+    cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    cursor: pointer;
-    padding: 0;
-    flex-shrink: 0;
+    font-size: 0.6875rem;
+    color: white;
+    transition: background 0.15s, border-color 0.15s;
   }
 
-  .check {
-    color: var(--color-primary, #3b82f6);
-    font-size: 0.75rem;
-    font-weight: 700;
+  .todo-checkbox.checked {
+    background: #6366f1;
+    border-color: #6366f1;
   }
 
   .list-content {
     flex: 1;
+    min-height: 1.5rem;
+    font-size: 1rem;
+    line-height: 1.7;
+    color: #111827;
     outline: none;
-    line-height: 1.6;
-    min-height: 1.6em;
-    word-break: break-word;
+    caret-color: #6366f1;
   }
 
-  .list-content.checked {
+  .todo-checked {
+    color: #9ca3af;
     text-decoration: line-through;
-    color: var(--color-text-secondary, #999);
-  }
-
-  .list-content:empty::before {
-    content: attr(data-placeholder);
-    color: var(--color-text-secondary, #999);
-    pointer-events: none;
   }
 </style>

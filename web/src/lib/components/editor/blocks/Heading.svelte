@@ -1,66 +1,94 @@
 <script lang="ts">
-  let {
-    content = '',
-    level = 1,
-    focused = false,
-    onupdate,
-    onkeydown,
-    onfocus,
-  }: {
-    content?: string;
-    level?: number;
-    focused?: boolean;
-    onupdate: (content: string) => void;
-    onkeydown: (e: KeyboardEvent) => void;
-    onfocus: () => void;
-  } = $props();
+  import type * as Y from 'yjs';
 
-  let el: HTMLDivElement | undefined = $state();
-
-  $effect(() => {
-    if (focused && el) {
-      el.focus();
-    }
-  });
-
-  function handleInput() {
-    if (el) onupdate(el.textContent ?? '');
+  interface Props {
+    block: Y.Map<unknown>;
+    index: number;
+    focused: boolean;
+    onFocus: (index: number) => void;
+    onChange: (index: number, content: string) => void;
+    onKeyDown?: (e: KeyboardEvent, index: number) => void;
   }
 
-  const fontSize = $derived(
-    level === 1 ? '2rem' :
-    level === 2 ? '1.5rem' :
-    level === 3 ? '1.25rem' :
-    level === 4 ? '1.125rem' :
-    level === 5 ? '1rem' : '0.875rem'
+  let { block, index, focused, onFocus, onChange, onKeyDown }: Props = $props();
+
+  let level = $derived(
+    (block.get('type') as string) === 'heading1' ? 1 :
+    (block.get('type') as string) === 'heading2' ? 2 : 3
   );
+  let content = $state((block.get('content') as string) ?? '');
+
+  function handleInput(e: Event) {
+    const text = (e.target as HTMLElement).textContent ?? '';
+    content = text;
+    onChange(index, text);
+    block.set('content', text);
+  }
+
+  function handleKeyDown(e: KeyboardEvent) {
+    onKeyDown?.(e, index);
+  }
 </script>
 
-<div
-  bind:this={el}
-  class="heading"
-  contenteditable="true"
-  role="heading"
-  aria-level={level}
-  oninput={handleInput}
-  onkeydown={onkeydown}
-  onfocus={onfocus}
-  style:font-size={fontSize}
-  data-placeholder={`Heading ${level}`}
->{content}</div>
+{#if level === 1}
+  <h1
+    class="heading h1"
+    class:focused
+    contenteditable="true"
+    suppressContentEditableWarning
+    role="textbox"
+    aria-multiline="true"
+    data-placeholder="Heading 1"
+    onfocus={() => onFocus(index)}
+    oninput={handleInput}
+    onkeydown={handleKeyDown}
+  >{content}</h1>
+{:else if level === 2}
+  <h2
+    class="heading h2"
+    class:focused
+    contenteditable="true"
+    suppressContentEditableWarning
+    role="textbox"
+    aria-multiline="true"
+    data-placeholder="Heading 2"
+    onfocus={() => onFocus(index)}
+    oninput={handleInput}
+    onkeydown={handleKeyDown}
+  >{content}</h2>
+{:else}
+  <h3
+    class="heading h3"
+    class:focused
+    contenteditable="true"
+    suppressContentEditableWarning
+    role="textbox"
+    aria-multiline="true"
+    data-placeholder="Heading 3"
+    onfocus={() => onFocus(index)}
+    oninput={handleInput}
+    onkeydown={handleKeyDown}
+  >{content}</h3>
+{/if}
 
 <style>
   .heading {
-    padding: 4px 8px;
-    font-weight: 600;
     outline: none;
+    font-weight: 700;
     line-height: 1.3;
-    word-break: break-word;
+    padding: 0.125rem 0;
+    color: #111827;
+    caret-color: #6366f1;
   }
 
   .heading:empty::before {
     content: attr(data-placeholder);
-    color: var(--color-text-secondary, #999);
+    color: #9ca3af;
+    font-weight: 400;
     pointer-events: none;
   }
+
+  .h1 { font-size: 1.875rem; }
+  .h2 { font-size: 1.5rem; }
+  .h3 { font-size: 1.25rem; }
 </style>
