@@ -1,4 +1,4 @@
-"""
+\"\"\"
 CloudNote AI - AI Sidecar Service
 
 Provides AI capabilities for the CloudNote collaborative knowledge base:
@@ -7,9 +7,10 @@ Provides AI capabilities for the CloudNote collaborative knowledge base:
 - Knowledge graph building
 - Embeddings generation
 - LLM chat completions (BYOK + local)
-"""
+\"\"\"
 
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
@@ -18,21 +19,33 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from cloudnote_ai.config import settings
-from cloudnote_ai.routes import health, embeddings, chat
+from cloudnote_ai.routes import health, embeddings, chat, indexing
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    """Application lifespan manager for startup/shutdown events."""
-    # Startup
-    print(f"Starting CloudNote AI sidecar on port {settings.port}")
+    \"\"\"Application lifespan manager for startup/shutdown events.\"\"\"
+    logger.info("Starting CloudNote AI sidecar on port %d", settings.port)
+
+    # Initialize Qdrant collections
+    try:
+        from cloudnote_ai.services.qdrant_client import QdrantService
+        qdrant = QdrantService.get_instance()
+        await qdrant.ensure_collections()
+        logger.info("Qdrant collections initialized")
+    except Exception as e:
+        logger.warning("Failed to connect to Qdrant (will retry on first use): %s", e)
+
     yield
-    # Shutdown
-    print("Shutting down CloudNote AI sidecar")
+
+    logger.info("Shutting down CloudNote AI sidecar")
 
 
 def create_app() -> FastAPI:
-    """Create and configure the FastAPI application."""
+    \"\"\"Create and configure the FastAPI application.\"\"\"
     app = FastAPI(
         title="CloudNote AI",
         description="AI sidecar service for CloudNote collaborative knowledge base",
@@ -43,7 +56,7 @@ def create_app() -> FastAPI:
     # CORS middleware
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],  # Configure appropriately for production
+        allow_origins=["*"],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -53,6 +66,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router, tags=["health"])
     app.include_router(embeddings.router, prefix="/api/v1", tags=["embeddings"])
     app.include_router(chat.router, prefix="/api/v1", tags=["chat"])
+    app.include_router(indexing.router, prefix="/api/v1", tags=["indexing"])
 
     return app
 
@@ -61,7 +75,7 @@ app = create_app()
 
 
 def main() -> None:
-    """Entry point for the application."""
+    \"\"\"Entry point for the application.\"\"\"
     uvicorn.run(
         "cloudnote_ai.main:app",
         host=settings.host,

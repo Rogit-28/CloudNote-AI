@@ -1,5 +1,5 @@
-"""API Routes"""
+\"\"\"API routes module.\"\"\"
 
-from cloudnote_ai.routes import health, embeddings, chat
+from cloudnote_ai.routes import health, embeddings, chat, indexing
 
-__all__ = ["health", "embeddings", "chat"]
+__all__ = ["health", "embeddings", "chat", "indexing"]
