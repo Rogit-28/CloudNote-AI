@@ -9,7 +9,6 @@ Provides AI capabilities for the CloudNote collaborative knowledge base:
 - LLM chat completions (BYOK + local)
 \"\"\"
 
-import asyncio
 import logging
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
@@ -19,7 +18,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from cloudnote_ai.config import settings
-from cloudnote_ai.routes import health, embeddings, chat, indexing
+from cloudnote_ai.routes import health, embeddings, chat, indexing, agents
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -38,6 +37,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.info("Qdrant collections initialized")
     except Exception as e:
         logger.warning("Failed to connect to Qdrant (will retry on first use): %s", e)
+
+    # Pre-load embedding model in background
+    try:
+        from cloudnote_ai.services.embedding_service import EmbeddingService
+        EmbeddingService.get_instance()
+        logger.info("Embedding service initialized")
+    except Exception as e:
+        logger.warning("Failed to pre-load embedding model: %s", e)
 
     yield
 
@@ -67,6 +74,7 @@ def create_app() -> FastAPI:
     app.include_router(embeddings.router, prefix="/api/v1", tags=["embeddings"])
     app.include_router(chat.router, prefix="/api/v1", tags=["chat"])
     app.include_router(indexing.router, prefix="/api/v1", tags=["indexing"])
+    app.include_router(agents.router, prefix="/api/v1", tags=["agents"])
 
     return app
 
