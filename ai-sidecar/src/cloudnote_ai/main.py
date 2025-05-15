@@ -3,7 +3,7 @@ CloudNote AI - AI Sidecar Service
 
 Provides AI capabilities for the CloudNote collaborative knowledge base:
 - Research agent (RAG-based retrieval)
-- Task extraction
+- Task extraction (pattern + LLM)
 - Knowledge graph building
 - Embeddings generation
 - LLM chat completions (BYOK + local)
@@ -18,7 +18,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from cloudnote_ai.config import settings
-from cloudnote_ai.routes import health, embeddings, chat, indexing, agents
+from cloudnote_ai.routes import health, embeddings, chat, indexing, agents, tasks
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -75,6 +75,7 @@ def create_app() -> FastAPI:
     app.include_router(chat.router, prefix="/api/v1", tags=["chat"])
     app.include_router(indexing.router, prefix="/api/v1", tags=["indexing"])
     app.include_router(agents.router, prefix="/api/v1", tags=["agents"])
+    app.include_router(tasks.router, prefix="/api/v1", tags=["tasks"])
 
     return app
 
