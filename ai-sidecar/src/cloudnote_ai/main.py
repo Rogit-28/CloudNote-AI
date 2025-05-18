@@ -4,7 +4,7 @@ CloudNote AI - AI Sidecar Service
 Provides AI capabilities for the CloudNote collaborative knowledge base:
 - Research agent (RAG-based retrieval)
 - Task extraction (pattern + LLM)
-- Knowledge graph building
+- Knowledge graph building & querying
 - Embeddings generation
 - LLM chat completions (BYOK + local)
 \"\"\"
@@ -18,7 +18,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from cloudnote_ai.config import settings
-from cloudnote_ai.routes import health, embeddings, chat, indexing, agents, tasks
+from cloudnote_ai.routes import health, embeddings, chat, indexing, agents, tasks, graph
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -38,7 +38,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as e:
         logger.warning("Failed to connect to Qdrant (will retry on first use): %s", e)
 
-    # Pre-load embedding model in background
+    # Pre-load embedding model
     try:
         from cloudnote_ai.services.embedding_service import EmbeddingService
         EmbeddingService.get_instance()
@@ -60,7 +60,6 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # CORS middleware
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -69,13 +68,13 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    # Include routers
     app.include_router(health.router, tags=["health"])
     app.include_router(embeddings.router, prefix="/api/v1", tags=["embeddings"])
     app.include_router(chat.router, prefix="/api/v1", tags=["chat"])
     app.include_router(indexing.router, prefix="/api/v1", tags=["indexing"])
     app.include_router(agents.router, prefix="/api/v1", tags=["agents"])
     app.include_router(tasks.router, prefix="/api/v1", tags=["tasks"])
+    app.include_router(graph.router, prefix="/api/v1", tags=["graph"])
 
     return app
 
