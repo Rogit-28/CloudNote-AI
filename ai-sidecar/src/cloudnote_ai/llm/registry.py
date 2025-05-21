@@ -30,9 +30,13 @@ class ProviderRegistry:
         \"\"\"Register built-in providers.\"\"\"
         from cloudnote_ai.llm.openai_provider import OpenAIProvider
         from cloudnote_ai.llm.anthropic_provider import AnthropicProvider
+        from cloudnote_ai.llm.google_provider import GoogleProvider
+        from cloudnote_ai.llm.openrouter_provider import OpenRouterProvider
 
         self._providers["openai"] = OpenAIProvider()
         self._providers["anthropic"] = AnthropicProvider()
+        self._providers["google"] = GoogleProvider()
+        self._providers["openrouter"] = OpenRouterProvider()
 
     def register(self, provider: BaseLLMProvider) -> None:
         \"\"\"Register a new LLM provider.\"\"\"
