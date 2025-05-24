@@ -6,7 +6,8 @@ Provides AI capabilities for the CloudNote collaborative knowledge base:
 - Task extraction (pattern + LLM)
 - Knowledge graph building & querying
 - Embeddings generation
-- LLM chat completions (BYOK + local)
+- LLM chat completions (BYOK — OpenAI, Anthropic, Google, OpenRouter)
+- Usage tracking
 \"\"\"
 
 import logging
@@ -18,7 +19,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from cloudnote_ai.config import settings
-from cloudnote_ai.routes import health, embeddings, chat, indexing, agents, tasks, graph
+from cloudnote_ai.routes import (
+    health, embeddings, chat, indexing, agents, tasks, graph, providers,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -45,6 +48,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.info("Embedding service initialized")
     except Exception as e:
         logger.warning("Failed to pre-load embedding model: %s", e)
+
+    # Log available LLM providers
+    from cloudnote_ai.llm.registry import ProviderRegistry
+    registry = ProviderRegistry.get_instance()
+    available = registry.available_providers
+    logger.info("Available LLM providers: %s", available if available else "(none configured)")
 
     yield
 
@@ -75,6 +84,7 @@ def create_app() -> FastAPI:
     app.include_router(agents.router, prefix="/api/v1", tags=["agents"])
     app.include_router(tasks.router, prefix="/api/v1", tags=["tasks"])
     app.include_router(graph.router, prefix="/api/v1", tags=["graph"])
+    app.include_router(providers.router, prefix="/api/v1", tags=["providers"])
 
     return app
 
