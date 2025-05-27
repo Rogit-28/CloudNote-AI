@@ -1,92 +1,54 @@
-# CloudNote AI - Development Commands
-# Use 'make help' to see available commands
+.PHONY: dev build test clean docker-up docker-down
 
-.PHONY: help setup dev dev-server dev-ai dev-web build clean
-
-# Default target
-help:
-	@echo "CloudNote AI - Development Commands"
-	@echo ""
-	@echo "Setup:"
-	@echo "  make setup          - Install all dependencies"
-	@echo "  make setup-server   - Install Rust server dependencies"
-	@echo "  make setup-ai       - Create Python venv and install AI sidecar dependencies"
-	@echo "  make setup-web      - Install Node.js dependencies for web frontend"
-	@echo ""
-	@echo "Development:"
-	@echo "  make dev            - Run all services in development mode"
-	@echo "  make dev-server     - Run Rust server only"
-	@echo "  make dev-ai         - Run AI sidecar only"
-	@echo "  make dev-web        - Run web frontend only"
-	@echo ""
-	@echo "Build:"
-	@echo "  make build          - Build all services"
-	@echo "  make build-server   - Build Rust server"
-	@echo "  make build-ai       - Build AI sidecar"
-	@echo "  make build-web      - Build web frontend"
-	@echo ""
-	@echo "Other:"
-	@echo "  make clean          - Clean build artifacts"
-	@echo "  make check          - Run all checks (lint, typecheck, test)"
-
-# Setup commands
-setup: setup-server setup-ai setup-web
-	@echo "All dependencies installed!"
-
-setup-server:
-	cd server && cargo fetch
-
-setup-ai:
-	cd ai-sidecar && python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"
-
-setup-web:
-	cd web && npm install
-
-# Development commands
+# Development
 dev:
-	@echo "Starting all services..."
-	@echo "Run these commands in separate terminals:"
-	@echo "  make dev-server  (port 3001)"
-	@echo "  make dev-ai      (port 3002)"
-	@echo "  make dev-web     (port 3000)"
+	@echo "Starting development services..."
+	docker compose up -d postgres qdrant minio
+	@echo "Infrastructure ready. Start services manually:"
+	@echo "  Server:   cd server && cargo run"
+	@echo "  Sidecar:  cd ai-sidecar && python -m cloudnote_ai.main"
+	@echo "  Frontend: cd web && npm run dev"
 
-dev-server:
-	cd server && cargo run
-
-dev-ai:
-	cd ai-sidecar && .venv/Scripts/python -m uvicorn cloudnote_ai.main:app --reload --port 3002
-
-dev-web:
-	cd web && npm run dev
-
-# Build commands
-build: build-server build-ai build-web
-	@echo "All services built!"
-
-build-server:
+# Build all
+build:
 	cd server && cargo build --release
-
-build-ai:
-	@echo "AI sidecar is interpreted Python - no build needed"
-
-build-web:
+	cd ai-sidecar && pip install -e .
 	cd web && npm run build
 
-# Clean commands
+# Test all
+test:
+	cd server && cargo test
+	cd ai-sidecar && pytest tests/ -v
+	cd web && npx svelte-check --threshold warning
+
+# Lint all
+lint:
+	cd server && cargo clippy -- -D warnings
+	cd ai-sidecar && ruff check src/ tests/
+	cd web && npx svelte-check --threshold warning
+
+# Docker
+docker-up:
+	docker compose up -d
+
+docker-down:
+	docker compose down
+
+docker-build:
+	docker compose build
+
+# Clean
 clean:
 	cd server && cargo clean
-	cd web && rm -rf node_modules .svelte-kit build
-	cd ai-sidecar && rm -rf .venv __pycache__ .ruff_cache .pytest_cache
+	rm -rf web/node_modules web/build
+	rm -rf ai-sidecar/__pycache__ ai-sidecar/src/*.egg-info
 
-# Check commands
-check: check-server check-ai check-web
-	@echo "All checks passed!"
+# Database
+db-migrate:
+	cd server && sqlx migrate run
 
-check-server:
-	cd server && cargo check && cargo clippy
-
-check-ai:
-	cd ai-sidecar && .venv/Scripts/python -m ruff check . && .venv/Scripts/python -m mypy src
-
-check-web:
-	cd web && npm run check
+db-reset:
+	docker compose down -v postgres
+	docker compose up -d postgres
+	sleep 3
+	cd server && sqlx migrate run
